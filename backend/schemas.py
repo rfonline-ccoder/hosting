@@ -72,6 +72,40 @@ class UserUpdate(BaseModel):
     balance: Optional[float] = None
     is_blocked: Optional[bool] = None
 
+# Admin User Management Schemas
+class AdminPasswordReset(BaseModel):
+    new_password: str = Field(min_length=6, max_length=100)
+
+class AdminBalanceAdjust(BaseModel):
+    amount: float = Field(description="Amount to add (positive) or subtract (negative)")
+    reason: str = Field(min_length=1, max_length=500)
+
+class AdminCreateUser(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=100)
+    role: UserRole = UserRole.USER
+    balance: float = Field(default=0.0)
+
+class AdminServerUpdate(BaseModel):
+    name: Optional[str] = None
+    ram_limit: Optional[int] = None
+    cpu_limit: Optional[int] = None
+    price_per_day: Optional[float] = None
+    user_id: Optional[int] = None
+
+class UserDetailResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
+    id: int
+    email: str
+    role: str
+    balance: float
+    is_blocked: bool
+    created_at: datetime
+    servers_count: int = 0
+    total_spent: float = 0.0
+    total_deposited: float = 0.0
+
 class BalanceUpdate(BaseModel):
     amount: float = Field(gt=0, description="Amount to add to balance")
 
