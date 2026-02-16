@@ -14,11 +14,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Textarea } from "@/components/ui/textarea";
 import { 
   Play, Square, RotateCcw, Plus, Server, Users, DollarSign, 
   Activity, Terminal, LogOut, Settings, Shield, Trash2, 
   CreditCard, TrendingUp, Zap, Cpu, HardDrive, Wifi, Eye, 
-  EyeOff, ChevronRight, Menu, X, Home
+  EyeOff, ChevronRight, Menu, X, Home, Key, UserPlus, Edit,
+  Ban, CheckCircle, AlertTriangle, RefreshCw
 } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
