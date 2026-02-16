@@ -26,6 +26,8 @@ class GameType(str, Enum):
 class InvoiceType(str, Enum):
     DEPOSIT = "deposit"
     CHARGE = "charge"
+    ADMIN_CREDIT = "admin_credit"
+    ADMIN_DEBIT = "admin_debit"
 
 # Auth Schemas
 class UserRegister(BaseModel):
