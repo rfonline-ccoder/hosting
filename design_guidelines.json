@@ -1,0 +1,179 @@
+{
+  "design_system": {
+    "name": "Protocol 7",
+    "description": "A high-performance, tactical gaming interface inspired by military HUDs and cyberpunk aesthetics. Prioritizes data density, dark mode immersion, and neon-accented feedback loops.",
+    "theme": "dark",
+    "colors": {
+      "background": {
+        "default": "#09090B",
+        "secondary": "#121214",
+        "tertiary": "#18181B",
+        "overlay": "rgba(9, 9, 11, 0.8)"
+      },
+      "surface": {
+        "card": "#18181B",
+        "card_hover": "#27272A",
+        "border": "#27272A",
+        "border_active": "#3F3F46"
+      },
+      "primary": {
+        "default": "#00FF94",
+        "hover": "#33FFAC",
+        "foreground": "#000000",
+        "glow": "0 0 20px rgba(0, 255, 148, 0.5)"
+      },
+      "secondary": {
+        "default": "#FF0055",
+        "hover": "#FF3377",
+        "foreground": "#FFFFFF",
+        "glow": "0 0 20px rgba(255, 0, 85, 0.5)"
+      },
+      "accent": {
+        "purple": "#7000FF",
+        "blue": "#00CCFF",
+        "yellow": "#FAFF00"
+      },
+      "text": {
+        "primary": "#FAFAFA",
+        "secondary": "#A1A1AA",
+        "muted": "#52525B",
+        "inverse": "#09090B"
+      },
+      "status": {
+        "success": "#00FF94",
+        "warning": "#FAFF00",
+        "error": "#FF0055",
+        "info": "#00CCFF"
+      }
+    },
+    "typography": {
+      "font_family": {
+        "heading": "Chakra Petch, sans-serif",
+        "body": "Inter, sans-serif",
+        "mono": "JetBrains Mono, monospace"
+      },
+      "weights": {
+        "regular": 400,
+        "medium": 500,
+        "bold": 700,
+        "black": 900
+      },
+      "sizes": {
+        "h1": "text-5xl md:text-6xl tracking-tight leading-none",
+        "h2": "text-4xl md:text-5xl tracking-tight",
+        "h3": "text-2xl md:text-3xl tracking-normal",
+        "body": "text-base leading-relaxed",
+        "small": "text-sm leading-snug",
+        "tiny": "text-xs tracking-wider uppercase"
+      }
+    },
+    "spacing": {
+      "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+      "section_gap": "py-24 md:py-32",
+      "card_padding": "p-6 md:p-8"
+    },
+    "borders": {
+      "radius": {
+        "default": "0px",
+        "sm": "2px",
+        "md": "4px",
+        "lg": "8px",
+        "full": "9999px"
+      },
+      "width": {
+        "default": "1px",
+        "thick": "2px"
+      }
+    },
+    "shadows": {
+      "neon_green": "0 0 10px rgba(0, 255, 148, 0.2), 0 0 20px rgba(0, 255, 148, 0.1)",
+      "neon_red": "0 0 10px rgba(255, 0, 85, 0.2), 0 0 20px rgba(255, 0, 85, 0.1)",
+      "card": "0 1px 3px 0 rgba(0, 0, 0, 0.5), 0 1px 2px 0 rgba(0, 0, 0, 0.3)"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": {
+      "tactical": "bg-zinc-950/80 backdrop-blur-md border border-white/10",
+      "heavy": "bg-black/90 backdrop-blur-xl border border-white/5"
+    },
+    "patterns": {
+      "grid": "bg-[linear-gradient(to_right,#27272a_1px,transparent_1px),linear-gradient(to_bottom,#27272a_1px,transparent_1px)] bg-[size:4rem_4rem]",
+      "scanlines": "bg-[linear-gradient(to_bottom,rgba(255,255,255,0.03)_50%,transparent_50%)] bg-[size:100%_4px]"
+    },
+    "animations": {
+      "glitch": "animate-glitch",
+      "pulse": "animate-pulse-slow",
+      "float": "animate-float"
+    }
+  },
+  "components": {
+    "Button": {
+      "base": "font-heading font-bold uppercase tracking-widest text-sm transition-all duration-200 border",
+      "variants": {
+        "primary": "bg-[#00FF94] text-black border-[#00FF94] hover:bg-[#33FFAC] hover:shadow-[0_0_15px_rgba(0,255,148,0.4)] clip-path-slant",
+        "secondary": "bg-transparent text-white border-zinc-700 hover:border-white/50 hover:bg-white/5",
+        "danger": "bg-transparent text-[#FF0055] border-[#FF0055] hover:bg-[#FF0055]/10 hover:shadow-[0_0_15px_rgba(255,0,85,0.4)]",
+        "ghost": "bg-transparent text-zinc-400 hover:text-white hover:bg-white/5 border-transparent"
+      }
+    },
+    "Card": {
+      "base": "bg-zinc-900/50 border border-white/10 relative overflow-hidden group hover:border-white/20 transition-colors duration-300",
+      "content": "p-6 md:p-8 relative z-10",
+      "decoration": "before:absolute before:top-0 before:left-0 before:w-[20px] before:h-[20px] before:border-l-2 before:border-t-2 before:border-white/20 before:content-[''] after:absolute after:bottom-0 after:right-0 after:w-[20px] after:h-[20px] after:border-r-2 after:border-b-2 after:border-white/20 after:content-['']"
+    },
+    "Input": {
+      "base": "bg-black/50 border border-zinc-800 text-white placeholder:text-zinc-600 focus:border-[#00FF94] focus:ring-1 focus:ring-[#00FF94] rounded-none font-mono text-sm h-12"
+    },
+    "Badge": {
+      "base": "inline-flex items-center px-2.5 py-0.5 rounded-none text-xs font-medium font-mono uppercase tracking-wider",
+      "variants": {
+        "success": "bg-[#00FF94]/10 text-[#00FF94] border border-[#00FF94]/20",
+        "warning": "bg-[#FAFF00]/10 text-[#FAFF00] border border-[#FAFF00]/20",
+        "error": "bg-[#FF0055]/10 text-[#FF0055] border border-[#FF0055]/20",
+        "neutral": "bg-zinc-800 text-zinc-400 border border-zinc-700"
+      }
+    }
+  },
+  "layout_strategies": {
+    "dashboard_grid": "grid grid-cols-1 md:grid-cols-12 gap-6 p-6",
+    "bento_grid": {
+      "hero": "col-span-1 md:col-span-8 row-span-2",
+      "stats": "col-span-1 md:col-span-4",
+      "list": "col-span-1 md:col-span-4 row-span-2",
+      "small": "col-span-1 md:col-span-2"
+    }
+  },
+  "image_urls": {
+    "game_covers": {
+      "minecraft": "https://images.unsplash.com/photo-1665047918080-8ae013c05561?auto=format&fit=crop&w=800&q=80",
+      "cs2": "https://images.unsplash.com/photo-1575489187518-492f473e24de?auto=format&fit=crop&w=800&q=80",
+      "generic": "https://images.unsplash.com/photo-1635340038191-96eea7fbd056?auto=format&fit=crop&w=800&q=80"
+    },
+    "backgrounds": {
+      "server_rack": "https://images.unsplash.com/photo-1680691257251-5fead813b73e?auto=format&fit=crop&w=1920&q=80",
+      "abstract_mesh": "https://images.unsplash.com/photo-1635244621620-ccadff2eb29d?auto=format&fit=crop&w=1920&q=80"
+    },
+    "avatars": {
+      "default": "https://images.unsplash.com/photo-1600887864704-08e3aa9f2104?auto=format&fit=crop&w=200&q=80"
+    }
+  },
+  "instructions_to_main_agent": {
+    "font_setup": "Import 'Chakra Petch' (400,500,700), 'Inter' (400,500,600), and 'JetBrains Mono' from Google Fonts immediately.",
+    "tailwind_setup": "Extend tailwind.config.js with the custom colors (zinc-950 base) and add 'font-heading', 'font-mono' utilities.",
+    "component_usage": "Use shadcn/ui but STRIP the default radius. Force 'rounded-none' or 'rounded-sm' on everything. Add the 'tactical border' decoration to all major cards.",
+    "charts": "Use Recharts with custom tooltips. Tooltips should look like HUD data readouts (black bg, neon borders).",
+    "console_ui": "The server console must use JetBrains Mono, light green text on black background, with a 'scanline' overlay CSS effect.",
+    "layout": "Don't center everything. Use the Bento Grid strategy. Dashboard should feel like a cockpit.",
+    "animations": "Add 'enter-animation' to all route pages (opacity 0 -> 1 with slight y-axis slide). Use Framer Motion for the console log stream."
+  },
+  "UNIVERSAL_GUIDELINES": {
+    "design_philosophy": "Functionality is beauty. Decorate with data, not gradients. Every pixel must look like it belongs on a spaceship dashboard.",
+    "anti_patterns": [
+      "No rounded-xl or rounded-2xl (too soft)",
+      "No bright white backgrounds",
+      "No blue primary buttons (use neon green or red)",
+      "No generic 'Lorem Ipsum' - use 'Server Online', 'Packet Loss 0%', 'System Ready'"
+    ],
+    "accessibility": "Ensure neon text has proper contrast against dark backgrounds. Use lighter shades of green/red for text, vibrant for borders/glows."
+  }
+}
