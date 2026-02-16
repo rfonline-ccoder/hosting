@@ -189,8 +189,7 @@ api_router = APIRouter(prefix="/api")
 # ==================== AUTH ENDPOINTS ====================
 
 @api_router.post("/auth/register", response_model=TokenResponse, tags=["Auth"])
-@limiter.limit("5/minute")
-async def register(request, user_data: UserRegister, db: AsyncSession = Depends(get_db)):
+async def register(user_data: UserRegister, db: AsyncSession = Depends(get_db)):
     """Register a new user"""
     # Check if email exists
     result = await db.execute(select(User).where(User.email == user_data.email))
@@ -224,8 +223,7 @@ async def register(request, user_data: UserRegister, db: AsyncSession = Depends(
     return TokenResponse(access_token=access_token, refresh_token=refresh_token)
 
 @api_router.post("/auth/login", response_model=TokenResponse, tags=["Auth"])
-@limiter.limit("10/minute")
-async def login(request, user_data: UserLogin, db: AsyncSession = Depends(get_db)):
+async def login(user_data: UserLogin, db: AsyncSession = Depends(get_db)):
     """Login and get tokens"""
     result = await db.execute(select(User).where(User.email == user_data.email))
     user = result.scalar_one_or_none()
