@@ -27,7 +27,8 @@ from schemas import (
     UserResponse, UserUpdate, BalanceUpdate,
     ServerCreate, ServerResponse, ServerUpdate, ServerAction,
     InvoiceResponse, MockDepositRequest, MockDepositResponse,
-    DashboardStats, AdminStats
+    DashboardStats, AdminStats,
+    AdminPasswordReset, AdminBalanceAdjust, AdminCreateUser, AdminServerUpdate, UserDetailResponse
 )
 from auth import (
     hash_password, verify_password, create_access_token, create_refresh_token,
