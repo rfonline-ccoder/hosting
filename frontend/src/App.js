@@ -1795,23 +1795,47 @@ const AdjustBalanceDialog = ({ user, open, onClose, onSuccess }) => {
   );
 };
 
-// Admin Servers Page
+// Admin Servers Page - Full Control
 const AdminServersPage = () => {
   const [servers, setServers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showConsole, setShowConsole] = useState(false);
+  const [selectedServer, setSelectedServer] = useState(null);
+
+  const fetchServers = async () => {
+    try {
+      const response = await api.get("/admin/servers");
+      setServers(response.data);
+    } catch (err) {
+      toast.error("Failed to load servers");
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    const fetchServers = async () => {
-      try {
-        const response = await api.get("/admin/servers");
-        setServers(response.data);
-      } catch (err) {
-        toast.error("Failed to load servers");
-      }
-      setLoading(false);
-    };
     fetchServers();
   }, []);
+
+  const handleAction = async (serverId, action) => {
+    try {
+      await api.post(`/admin/servers/${serverId}/action`, { action });
+      toast.success(`Server ${action} initiated`);
+      fetchServers();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || `Failed to ${action} server`);
+    }
+  };
+
+  const handleDelete = async (serverId) => {
+    if (!window.confirm("Delete this server? This cannot be undone!")) return;
+    try {
+      await api.delete(`/admin/servers/${serverId}`);
+      toast.success("Server deleted");
+      fetchServers();
+    } catch (err) {
+      toast.error("Failed to delete server");
+    }
+  };
 
   if (loading) return <LoadingScreen />;
 
@@ -1826,9 +1850,19 @@ const AdminServersPage = () => {
   return (
     <Layout>
       <div className="p-6 space-y-6">
-        <div>
-          <h1 className="text-3xl font-heading font-bold text-white">ALL SERVERS</h1>
-          <p className="text-zinc-500 font-mono text-sm mt-1">{servers.length} total servers</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-heading font-bold text-white">ALL SERVERS</h1>
+            <p className="text-zinc-500 font-mono text-sm mt-1">{servers.length} total servers</p>
+          </div>
+          <Button
+            onClick={fetchServers}
+            variant="outline"
+            className="border-zinc-700 text-zinc-400 hover:text-white rounded-none"
+          >
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Refresh
+          </Button>
         </div>
 
         <Card className="bg-zinc-900/50 border-white/10 rounded-none">
@@ -1842,7 +1876,9 @@ const AdminServersPage = () => {
                   <TableHead className="text-zinc-500 font-mono text-xs">Game</TableHead>
                   <TableHead className="text-zinc-500 font-mono text-xs">Port</TableHead>
                   <TableHead className="text-zinc-500 font-mono text-xs">RAM</TableHead>
+                  <TableHead className="text-zinc-500 font-mono text-xs">Cost/day</TableHead>
                   <TableHead className="text-zinc-500 font-mono text-xs">Status</TableHead>
+                  <TableHead className="text-zinc-500 font-mono text-xs">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1850,7 +1886,7 @@ const AdminServersPage = () => {
                   <TableRow key={server.id} className="border-white/10 hover:bg-white/5">
                     <TableCell className="text-white font-mono text-sm">#{server.id}</TableCell>
                     <TableCell className="text-white font-medium">{server.name}</TableCell>
-                    <TableCell className="text-zinc-400 font-mono text-sm">User #{server.user_id}</TableCell>
+                    <TableCell className="text-zinc-400 font-mono text-sm">#{server.user_id}</TableCell>
                     <TableCell>
                       <Badge className="rounded-none text-xs font-mono uppercase bg-zinc-800 text-zinc-400 border-zinc-700">
                         {server.game_type}
@@ -1858,6 +1894,7 @@ const AdminServersPage = () => {
                     </TableCell>
                     <TableCell className="text-white font-mono">{server.port}</TableCell>
                     <TableCell className="text-white font-mono">{server.ram_limit}MB</TableCell>
+                    <TableCell className="text-[#00FF94] font-mono">${server.price_per_day}</TableCell>
                     <TableCell>
                       <Badge
                         className="rounded-none text-xs font-mono uppercase"
@@ -1870,12 +1907,69 @@ const AdminServersPage = () => {
                         {server.status}
                       </Badge>
                     </TableCell>
+                    <TableCell>
+                      <div className="flex gap-1">
+                        {server.status === "running" ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleAction(server.id, "stop")}
+                              className="border-[#FF0055] text-[#FF0055] hover:bg-[#FF0055]/10 rounded-none font-mono text-xs px-2"
+                            >
+                              <Square className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleAction(server.id, "restart")}
+                              className="border-zinc-600 text-zinc-400 hover:bg-white/5 rounded-none font-mono text-xs px-2"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            size="sm"
+                            onClick={() => handleAction(server.id, "start")}
+                            className="bg-[#00FF94] text-black hover:bg-[#33FFAC] rounded-none font-mono text-xs px-2"
+                            disabled={server.status === "starting" || server.status === "stopping"}
+                          >
+                            <Play className="w-3 h-3" />
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => { setSelectedServer(server); setShowConsole(true); }}
+                          className="border-[#00CCFF] text-[#00CCFF] hover:bg-[#00CCFF]/10 rounded-none font-mono text-xs px-2"
+                        >
+                          <Terminal className="w-3 h-3" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDelete(server.id)}
+                          className="border-zinc-700 text-zinc-500 hover:bg-[#FF0055]/10 hover:text-[#FF0055] hover:border-[#FF0055] rounded-none font-mono text-xs px-2"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </CardContent>
         </Card>
+
+        {selectedServer && (
+          <ServerConsoleDialog
+            server={selectedServer}
+            open={showConsole}
+            onClose={() => { setShowConsole(false); setSelectedServer(null); }}
+          />
+        )}
       </div>
     </Layout>
   );
