@@ -663,6 +663,319 @@ async def admin_list_invoices(
     result = await db.execute(select(Invoice).order_by(Invoice.created_at.desc()))
     return result.scalars().all()
 
+# ==================== EXTENDED ADMIN ENDPOINTS ====================
+
+@api_router.get("/admin/users/{user_id}", response_model=UserDetailResponse, tags=["Admin"])
+async def admin_get_user_detail(
+    user_id: int,
+    current_user: User = Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get detailed user info (admin only)"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get servers count
+    servers_result = await db.execute(
+        select(func.count(Server.id)).where(Server.user_id == user_id)
+    )
+    servers_count = servers_result.scalar() or 0
+    
+    # Get total spent
+    spent_result = await db.execute(
+        select(func.sum(Invoice.amount)).where(
+            Invoice.user_id == user_id,
+            Invoice.type.in_(["charge", "admin_debit"])
+        )
+    )
+    total_spent = spent_result.scalar() or 0.0
+    
+    # Get total deposited
+    deposited_result = await db.execute(
+        select(func.sum(Invoice.amount)).where(
+            Invoice.user_id == user_id,
+            Invoice.type.in_(["deposit", "admin_credit"])
+        )
+    )
+    total_deposited = deposited_result.scalar() or 0.0
+    
+    return UserDetailResponse(
+        id=user.id,
+        email=user.email,
+        role=user.role,
+        balance=user.balance,
+        is_blocked=user.is_blocked,
+        created_at=user.created_at,
+        servers_count=servers_count,
+        total_spent=total_spent,
+        total_deposited=total_deposited
+    )
+
+@api_router.post("/admin/users", response_model=UserResponse, tags=["Admin"])
+async def admin_create_user(
+    user_data: AdminCreateUser,
+    current_user: User = Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Create new user (admin only)"""
+    # Check if email exists
+    result = await db.execute(select(User).where(User.email == user_data.email))
+    if result.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="Email already registered")
+    
+    user = User(
+        email=user_data.email,
+        password_hash=hash_password(user_data.password),
+        role=user_data.role.value,
+        balance=user_data.balance
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    
+    logger.info(f"Admin {current_user.email} created user {user.email}")
+    return user
+
+@api_router.delete("/admin/users/{user_id}", tags=["Admin"])
+async def admin_delete_user(
+    user_id: int,
+    current_user: User = Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Delete user and all their servers (admin only)"""
+    if user_id == current_user.id:
+        raise HTTPException(status_code=400, detail="Cannot delete yourself")
+    
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Stop all user's running servers
+    servers_result = await db.execute(select(Server).where(Server.user_id == user_id))
+    servers = servers_result.scalars().all()
+    
+    for server in servers:
+        if process_manager.is_running(server.id):
+            await process_manager.stop_server(server.id)
+    
+    await db.delete(user)
+    await db.commit()
+    
+    logger.info(f"Admin {current_user.email} deleted user {user.email}")
+    return {"message": f"User {user.email} deleted successfully"}
+
+@api_router.post("/admin/users/{user_id}/reset-password", tags=["Admin"])
+async def admin_reset_password(
+    user_id: int,
+    data: AdminPasswordReset,
+    current_user: User = Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Reset user password (admin only)"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    user.password_hash = hash_password(data.new_password)
+    
+    # Revoke all refresh tokens
+    await db.execute(delete(RefreshToken).where(RefreshToken.user_id == user_id))
+    
+    await db.commit()
+    
+    logger.info(f"Admin {current_user.email} reset password for {user.email}")
+    return {"message": f"Password reset for {user.email}"}
+
+@api_router.post("/admin/users/{user_id}/adjust-balance", response_model=UserResponse, tags=["Admin"])
+async def admin_adjust_balance(
+    user_id: int,
+    data: AdminBalanceAdjust,
+    current_user: User = Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Adjust user balance (admin only)"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    old_balance = user.balance
+    user.balance += data.amount
+    
+    # Prevent negative balance
+    if user.balance < 0:
+        user.balance = 0
+    
+    # Create invoice record
+    invoice_type = "admin_credit" if data.amount > 0 else "admin_debit"
+    invoice = Invoice(
+        user_id=user.id,
+        amount=abs(data.amount),
+        type=invoice_type,
+        status="completed",
+        description=f"Admin adjustment: {data.reason} (by {current_user.email})"
+    )
+    db.add(invoice)
+    
+    await db.commit()
+    await db.refresh(user)
+    
+    logger.info(f"Admin {current_user.email} adjusted balance for {user.email}: {old_balance} -> {user.balance} ({data.reason})")
+    return user
+
+@api_router.post("/admin/users/{user_id}/toggle-role", response_model=UserResponse, tags=["Admin"])
+async def admin_toggle_role(
+    user_id: int,
+    current_user: User = Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Toggle user role between admin and user (admin only)"""
+    if user_id == current_user.id:
+        raise HTTPException(status_code=400, detail="Cannot change your own role")
+    
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    user.role = "user" if user.role == "admin" else "admin"
+    
+    await db.commit()
+    await db.refresh(user)
+    
+    logger.info(f"Admin {current_user.email} changed role for {user.email} to {user.role}")
+    return user
+
+@api_router.put("/admin/servers/{server_id}", response_model=ServerResponse, tags=["Admin"])
+async def admin_update_server(
+    server_id: int,
+    data: AdminServerUpdate,
+    current_user: User = Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Update any server (admin only)"""
+    result = await db.execute(select(Server).where(Server.id == server_id))
+    server = result.scalar_one_or_none()
+    
+    if not server:
+        raise HTTPException(status_code=404, detail="Server not found")
+    
+    if data.name:
+        server.name = data.name
+    if data.ram_limit:
+        server.ram_limit = data.ram_limit
+    if data.cpu_limit:
+        server.cpu_limit = data.cpu_limit
+    if data.price_per_day is not None:
+        server.price_per_day = data.price_per_day
+    if data.user_id:
+        # Verify new owner exists
+        user_result = await db.execute(select(User).where(User.id == data.user_id))
+        if not user_result.scalar_one_or_none():
+            raise HTTPException(status_code=400, detail="New owner not found")
+        server.user_id = data.user_id
+    
+    await db.commit()
+    await db.refresh(server)
+    
+    logger.info(f"Admin {current_user.email} updated server {server.id}")
+    return server
+
+@api_router.delete("/admin/servers/{server_id}", tags=["Admin"])
+async def admin_delete_server(
+    server_id: int,
+    current_user: User = Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Delete any server (admin only)"""
+    result = await db.execute(select(Server).where(Server.id == server_id))
+    server = result.scalar_one_or_none()
+    
+    if not server:
+        raise HTTPException(status_code=404, detail="Server not found")
+    
+    # Stop if running
+    if process_manager.is_running(server_id):
+        await process_manager.stop_server(server_id)
+    
+    await db.delete(server)
+    await db.commit()
+    
+    logger.info(f"Admin {current_user.email} deleted server {server_id}")
+    return {"message": "Server deleted"}
+
+@api_router.post("/admin/servers/{server_id}/action", response_model=ServerResponse, tags=["Admin"])
+async def admin_server_action(
+    server_id: int,
+    action: ServerAction,
+    current_user: User = Depends(get_admin_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Control any server (admin only) - bypasses balance check"""
+    result = await db.execute(select(Server).where(Server.id == server_id))
+    server = result.scalar_one_or_none()
+    
+    if not server:
+        raise HTTPException(status_code=404, detail="Server not found")
+    
+    if action.action == "start":
+        if server.status == ServerStatus.RUNNING.value:
+            raise HTTPException(status_code=400, detail="Server is already running")
+        
+        server.status = ServerStatus.STARTING.value
+        await db.commit()
+        
+        pid = await process_manager.start_server(
+            server.id, server.game_type, server.port, server.ram_limit
+        )
+        
+        server.status = ServerStatus.RUNNING.value
+        server.pid = pid
+        server.last_started = datetime.now(timezone.utc)
+        
+        asyncio.create_task(process_manager.generate_mock_activity(server.id))
+        
+    elif action.action == "stop":
+        if server.status != ServerStatus.RUNNING.value:
+            raise HTTPException(status_code=400, detail="Server is not running")
+        
+        server.status = ServerStatus.STOPPING.value
+        await db.commit()
+        
+        await process_manager.stop_server(server.id)
+        
+        server.status = ServerStatus.STOPPED.value
+        server.pid = None
+        
+    elif action.action == "restart":
+        server.status = ServerStatus.STARTING.value
+        await db.commit()
+        
+        pid = await process_manager.restart_server(
+            server.id, server.game_type, server.port, server.ram_limit
+        )
+        
+        server.status = ServerStatus.RUNNING.value
+        server.pid = pid
+        server.last_started = datetime.now(timezone.utc)
+        
+        asyncio.create_task(process_manager.generate_mock_activity(server.id))
+    
+    await db.commit()
+    await db.refresh(server)
+    
+    logger.info(f"Admin {current_user.email} {action.action}ed server {server_id}")
+    return server
+
 # ==================== WEBSOCKET ENDPOINTS ====================
 
 @app.websocket("/ws/console/{server_id}")
