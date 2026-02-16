@@ -1350,10 +1350,15 @@ const DepositDialog = ({ open, onClose, onSuccess }) => {
   );
 };
 
-// Admin Users Page
+// Admin Users Page - Full Control
 const AdminUsersPage = () => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [showCreateUser, setShowCreateUser] = useState(false);
+  const [showEditUser, setShowEditUser] = useState(false);
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [showAdjustBalance, setShowAdjustBalance] = useState(false);
 
   const fetchUsers = async () => {
     try {
@@ -1379,13 +1384,24 @@ const AdminUsersPage = () => {
     }
   };
 
-  const handleUpdateBalance = async (userId, newBalance) => {
+  const handleToggleRole = async (userId) => {
     try {
-      await api.put(`/admin/users/${userId}`, { balance: parseFloat(newBalance) });
-      toast.success("Balance updated");
+      await api.post(`/admin/users/${userId}/toggle-role`);
+      toast.success("Role changed");
       fetchUsers();
     } catch (err) {
-      toast.error("Failed to update balance");
+      toast.error(err.response?.data?.detail || "Failed to change role");
+    }
+  };
+
+  const handleDeleteUser = async (userId) => {
+    if (!window.confirm("Delete this user and all their servers? This cannot be undone!")) return;
+    try {
+      await api.delete(`/admin/users/${userId}`);
+      toast.success("User deleted");
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Failed to delete user");
     }
   };
 
@@ -1394,9 +1410,19 @@ const AdminUsersPage = () => {
   return (
     <Layout>
       <div className="p-6 space-y-6">
-        <div>
-          <h1 className="text-3xl font-heading font-bold text-white">USER MANAGEMENT</h1>
-          <p className="text-zinc-500 font-mono text-sm mt-1">{users.length} registered users</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-heading font-bold text-white">USER MANAGEMENT</h1>
+            <p className="text-zinc-500 font-mono text-sm mt-1">{users.length} registered users</p>
+          </div>
+          <Button
+            data-testid="create-user-btn"
+            onClick={() => setShowCreateUser(true)}
+            className="bg-[#00FF94] text-black hover:bg-[#33FFAC] font-heading font-bold uppercase tracking-widest text-sm rounded-none"
+          >
+            <UserPlus className="w-4 h-4 mr-2" />
+            Create User
+          </Button>
         </div>
 
         <Card className="bg-zinc-900/50 border-white/10 rounded-none">
@@ -1419,7 +1445,8 @@ const AdminUsersPage = () => {
                     <TableCell className="text-white">{user.email}</TableCell>
                     <TableCell>
                       <Badge
-                        className="rounded-none text-xs font-mono uppercase"
+                        className="rounded-none text-xs font-mono uppercase cursor-pointer hover:opacity-80"
+                        onClick={() => handleToggleRole(user.id)}
                         style={{
                           backgroundColor: user.role === "admin" ? "#7000FF15" : "#00CCFF15",
                           color: user.role === "admin" ? "#7000FF" : "#00CCFF",
@@ -1429,7 +1456,14 @@ const AdminUsersPage = () => {
                         {user.role}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-[#00FF94] font-mono">${user.balance.toFixed(2)}</TableCell>
+                    <TableCell>
+                      <button
+                        onClick={() => { setSelectedUser(user); setShowAdjustBalance(true); }}
+                        className="text-[#00FF94] font-mono hover:underline"
+                      >
+                        ${user.balance.toFixed(2)}
+                      </button>
+                    </TableCell>
                     <TableCell>
                       <Badge
                         className="rounded-none text-xs font-mono uppercase"
@@ -1443,19 +1477,46 @@ const AdminUsersPage = () => {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <div className="flex gap-2">
+                      <div className="flex gap-1">
                         <Button
                           data-testid={`toggle-block-${user.id}`}
                           size="sm"
                           variant="outline"
                           onClick={() => handleToggleBlock(user.id, user.is_blocked)}
-                          className={`rounded-none font-mono text-xs ${
+                          className={`rounded-none font-mono text-xs px-2 ${
                             user.is_blocked
                               ? "border-[#00FF94] text-[#00FF94] hover:bg-[#00FF94]/10"
                               : "border-[#FF0055] text-[#FF0055] hover:bg-[#FF0055]/10"
                           }`}
                         >
-                          {user.is_blocked ? "Unblock" : "Block"}
+                          {user.is_blocked ? <CheckCircle className="w-3 h-3" /> : <Ban className="w-3 h-3" />}
+                        </Button>
+                        <Button
+                          data-testid={`reset-password-${user.id}`}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => { setSelectedUser(user); setShowResetPassword(true); }}
+                          className="border-[#FAFF00] text-[#FAFF00] hover:bg-[#FAFF00]/10 rounded-none font-mono text-xs px-2"
+                        >
+                          <Key className="w-3 h-3" />
+                        </Button>
+                        <Button
+                          data-testid={`adjust-balance-${user.id}`}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => { setSelectedUser(user); setShowAdjustBalance(true); }}
+                          className="border-[#00CCFF] text-[#00CCFF] hover:bg-[#00CCFF]/10 rounded-none font-mono text-xs px-2"
+                        >
+                          <DollarSign className="w-3 h-3" />
+                        </Button>
+                        <Button
+                          data-testid={`delete-user-${user.id}`}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDeleteUser(user.id)}
+                          className="border-zinc-700 text-zinc-500 hover:bg-[#FF0055]/10 hover:text-[#FF0055] hover:border-[#FF0055] rounded-none font-mono text-xs px-2"
+                        >
+                          <Trash2 className="w-3 h-3" />
                         </Button>
                       </div>
                     </TableCell>
@@ -1465,8 +1526,272 @@ const AdminUsersPage = () => {
             </Table>
           </CardContent>
         </Card>
+
+        {/* Create User Dialog */}
+        <CreateUserDialog
+          open={showCreateUser}
+          onClose={() => setShowCreateUser(false)}
+          onCreated={() => { setShowCreateUser(false); fetchUsers(); }}
+        />
+
+        {/* Reset Password Dialog */}
+        <ResetPasswordDialog
+          user={selectedUser}
+          open={showResetPassword}
+          onClose={() => { setShowResetPassword(false); setSelectedUser(null); }}
+          onSuccess={() => { setShowResetPassword(false); setSelectedUser(null); }}
+        />
+
+        {/* Adjust Balance Dialog */}
+        <AdjustBalanceDialog
+          user={selectedUser}
+          open={showAdjustBalance}
+          onClose={() => { setShowAdjustBalance(false); setSelectedUser(null); }}
+          onSuccess={() => { setShowAdjustBalance(false); setSelectedUser(null); fetchUsers(); }}
+        />
       </div>
     </Layout>
+  );
+};
+
+// Create User Dialog
+const CreateUserDialog = ({ open, onClose, onCreated }) => {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState("user");
+  const [balance, setBalance] = useState("100");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await api.post("/admin/users", {
+        email,
+        password,
+        role,
+        balance: parseFloat(balance)
+      });
+      toast.success("User created");
+      setEmail(""); setPassword(""); setRole("user"); setBalance("100");
+      onCreated();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Failed to create user");
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="bg-zinc-900 border-white/10 rounded-none max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-white font-heading flex items-center gap-2">
+            <UserPlus className="w-5 h-5 text-[#00FF94]" />
+            Create New User
+          </DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label className="text-zinc-400 text-xs font-mono uppercase">Email</Label>
+            <Input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="bg-black/50 border-zinc-800 text-white focus:border-[#00FF94] rounded-none font-mono"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-zinc-400 text-xs font-mono uppercase">Password</Label>
+            <Input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="bg-black/50 border-zinc-800 text-white focus:border-[#00FF94] rounded-none font-mono"
+              minLength={6}
+              required
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label className="text-zinc-400 text-xs font-mono uppercase">Role</Label>
+              <Select value={role} onValueChange={setRole}>
+                <SelectTrigger className="bg-black/50 border-zinc-800 text-white rounded-none">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-zinc-900 border-zinc-800">
+                  <SelectItem value="user">User</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-zinc-400 text-xs font-mono uppercase">Balance</Label>
+              <Input
+                type="number"
+                value={balance}
+                onChange={(e) => setBalance(e.target.value)}
+                className="bg-black/50 border-zinc-800 text-white focus:border-[#00FF94] rounded-none font-mono"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} className="border-zinc-700 text-zinc-400 rounded-none">
+              Cancel
+            </Button>
+            <Button type="submit" disabled={loading} className="bg-[#00FF94] text-black hover:bg-[#33FFAC] rounded-none font-heading font-bold">
+              {loading ? "Creating..." : "Create User"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+// Reset Password Dialog
+const ResetPasswordDialog = ({ user, open, onClose, onSuccess }) => {
+  const [newPassword, setNewPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!user) return;
+    setLoading(true);
+    try {
+      await api.post(`/admin/users/${user.id}/reset-password`, { new_password: newPassword });
+      toast.success("Password reset successfully");
+      setNewPassword("");
+      onSuccess();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Failed to reset password");
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="bg-zinc-900 border-white/10 rounded-none max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-white font-heading flex items-center gap-2">
+            <Key className="w-5 h-5 text-[#FAFF00]" />
+            Reset Password
+          </DialogTitle>
+          <DialogDescription className="text-zinc-500 font-mono text-xs">
+            Reset password for {user?.email}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label className="text-zinc-400 text-xs font-mono uppercase">New Password</Label>
+            <Input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="bg-black/50 border-zinc-800 text-white focus:border-[#00FF94] rounded-none font-mono"
+              placeholder="Enter new password"
+              minLength={6}
+              required
+            />
+          </div>
+          <p className="text-zinc-600 text-xs font-mono">
+            <AlertTriangle className="w-3 h-3 inline mr-1" />
+            User will be logged out from all sessions
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} className="border-zinc-700 text-zinc-400 rounded-none">
+              Cancel
+            </Button>
+            <Button type="submit" disabled={loading} className="bg-[#FAFF00] text-black hover:bg-[#FAFF00]/80 rounded-none font-heading font-bold">
+              {loading ? "Resetting..." : "Reset Password"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+// Adjust Balance Dialog
+const AdjustBalanceDialog = ({ user, open, onClose, onSuccess }) => {
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!user) return;
+    setLoading(true);
+    try {
+      await api.post(`/admin/users/${user.id}/adjust-balance`, {
+        amount: parseFloat(amount),
+        reason
+      });
+      toast.success("Balance adjusted");
+      setAmount(""); setReason("");
+      onSuccess();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Failed to adjust balance");
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="bg-zinc-900 border-white/10 rounded-none max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-white font-heading flex items-center gap-2">
+            <DollarSign className="w-5 h-5 text-[#00CCFF]" />
+            Adjust Balance
+          </DialogTitle>
+          <DialogDescription className="text-zinc-500 font-mono text-xs">
+            {user?.email} - Current: ${user?.balance?.toFixed(2)}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label className="text-zinc-400 text-xs font-mono uppercase">Amount (+ or -)</Label>
+            <Input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="bg-black/50 border-zinc-800 text-white focus:border-[#00FF94] rounded-none font-mono"
+              placeholder="+100 or -50"
+              step="0.01"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-zinc-400 text-xs font-mono uppercase">Reason</Label>
+            <Textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              className="bg-black/50 border-zinc-800 text-white focus:border-[#00FF94] rounded-none font-mono min-h-[80px]"
+              placeholder="Bonus, refund, correction, etc."
+              required
+            />
+          </div>
+          {amount && (
+            <div className="p-3 bg-black/30 border border-white/10">
+              <div className="flex justify-between text-sm">
+                <span className="text-zinc-400">New Balance:</span>
+                <span className={`font-mono font-bold ${(user?.balance || 0) + parseFloat(amount || 0) >= 0 ? 'text-[#00FF94]' : 'text-[#FF0055]'}`}>
+                  ${Math.max(0, (user?.balance || 0) + parseFloat(amount || 0)).toFixed(2)}
+                </span>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} className="border-zinc-700 text-zinc-400 rounded-none">
+              Cancel
+            </Button>
+            <Button type="submit" disabled={loading || !amount || !reason} className="bg-[#00CCFF] text-black hover:bg-[#00CCFF]/80 rounded-none font-heading font-bold">
+              {loading ? "Adjusting..." : "Adjust Balance"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 };
 
